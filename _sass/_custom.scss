@@ -530,14 +530,6 @@ html[data-theme='dark'] .fa-moon { display: none   !important; }
 
 // ── Publication toys (homepage) ────────────────────────────────────────────
 
-// own name, lightly highlighted in the homepage list
-.about-pubs ol.bibliography li .author em {
-  padding: 1px 2px;
-  margin: 0 -2px;
-  border-radius: 3px;
-  background: color-mix(in oklch, var(--accent) 6%, transparent);
-}
-
 .about-pubs ol.bibliography li > .row { align-items: center; }
 
 .pub-toy {
@@ -915,12 +907,24 @@ html[data-theme='dark'] .fa-moon { display: none   !important; }
         color: var(--text-2);
         margin-bottom: var(--sp-1);
 
+        // own name: underlined
         em, .me, a.me {
           color: inherit;
           font-style: normal;
           font-weight: inherit;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          text-decoration-thickness: 1px;
+          text-decoration-color: currentColor;
+          border-bottom: none;
+        }
+
+        // co-author links: plain text, accent color on hover
+        a:not(.me) {
+          color: inherit;
           text-decoration: none;
           border-bottom: none;
+          &:hover { color: var(--accent-hover); }
         }
       }
 
