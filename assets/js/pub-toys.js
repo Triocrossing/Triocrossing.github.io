@@ -552,13 +552,20 @@
     }
   };
 
-  // ── Mixtillation: one teacher draws, the others only judge ─────────────────
-  // The same cat in each teacher's style, and the student's version of it; a bar picks who draws.
+  // ── Mixtillation: one teacher is the prior, the others push it as judges ────
+  // The student's cat in the middle, a judge on each side; the bar shares the push between them.
+  // GenEval per push ratio is the paper's Table 2 (1:3:0, 1:2:1, 1:1.5:1.5, 1:1:2, 1:0:3).
   var CAT_A = { bg: [214, 230, 248], fur: [66, 108, 184], line: [24, 44, 96], eye: [250, 226, 120], ang: 0 };
   var CAT_B = { bg: [252, 226, 188], fur: [228, 118, 48], line: [120, 52, 16], eye: [60, 40, 30], ang: 1 };
-  var CAT_MUD = { bg: [206, 202, 198], fur: [146, 138, 136], line: [112, 106, 104], eye: [176, 170, 160], ang: 0.5 };
-  var CAT_BEST = { bg: [198, 222, 252], fur: [44, 96, 204], line: [14, 30, 84], eye: [255, 222, 90], ang: 0 };
-  var CAT_BEST_B = { bg: [255, 220, 170], fur: [240, 112, 30], line: [104, 40, 8], eye: [44, 28, 20], ang: 1 };
+  // student's look along the bar: washed and cool, balanced (the best), hot and flat
+  var CAT_LOOKS = [
+    { bg: [204, 216, 232], fur: [208, 190, 168], line: [120, 112, 108], eye: [200, 196, 150], ang: 0.2 },
+    { bg: [128, 164, 208], fur: [228, 172, 112], line: [108, 72, 48], eye: [176, 206, 140], ang: 0.35 },
+    { bg: [52, 104, 168], fur: [244, 150, 56], line: [92, 40, 10], eye: [150, 224, 130], ang: 0.5 },
+    { bg: [176, 104, 140], fur: [244, 124, 40], line: [120, 40, 10], eye: [130, 150, 80], ang: 0.7 },
+    { bg: [250, 160, 56], fur: [240, 92, 26], line: [160, 56, 12], eye: [110, 50, 20], ang: 0.9 }
+  ];
+  var MIX_GENEVAL = [[0, 0.798], [1 / 3, 0.837], [0.5, 0.855], [2 / 3, 0.843], [1, 0.841]];
   function catStyle(a, b, k) {
     return { bg: mix(a.bg, b.bg, k), fur: mix(a.fur, b.fur, k), line: mix(a.line, b.line, k), eye: mix(a.eye, b.eye, k), ang: lerp(a.ang, b.ang, k) };
   }
@@ -567,11 +574,25 @@
     g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
-  // Cat picture filling the box (x, y, w, h); detail fades in whiskers and eye highlights.
+  function sparkle(g, x, y, r) {
+    g.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var a = i * TAU / 8, rr = i % 2 ? r * 0.32 : r;
+      g.lineTo(x + Math.sin(a) * rr, y - Math.cos(a) * rr);
+    }
+    g.closePath(); g.fill();
+  }
+  // Cat picture filling the box (x, y, w, h); detail fades in whiskers and eye highlights,
+  // st.glow (optional) a soft light behind the head and stripes on the forehead.
   function drawCat(g, x, y, w, h, st, detail) {
-    var cx = x + w / 2, u = Math.min(w, h) / 2, hy = y + h * 0.42, hr = u * 0.46, ang = st.ang;
+    var cx = x + w / 2, u = Math.min(w, h) / 2, hy = y + h * 0.42, hr = u * 0.46, ang = st.ang, glow = st.glow || 0;
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
     g.fillStyle = rgb(st.bg); g.fillRect(x, y, w, h);
+    if (glow > 0.02) {
+      var gr = g.createRadialGradient(cx, hy, hr * 0.6, cx, hy, u * 1.5);
+      gr.addColorStop(0, 'rgba(255,255,255,' + 0.5 * glow + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+    }
     g.fillStyle = rgb(st.fur); g.strokeStyle = rgb(st.line); g.lineWidth = Math.max(1, u * 0.07); g.lineJoin = 'round'; g.lineCap = 'round';
     g.beginPath(); g.moveTo(cx + u * 0.5, y + h); g.quadraticCurveTo(cx + u * 1.05, y + h * 0.8, cx + u * 0.78, y + h * 0.56); g.stroke();
     rrect(g, cx - u * 0.6, y + h * 0.62, u * 1.2, h * 0.5, lerp(u * 0.5, u * 0.12, ang)); g.fill(); g.stroke();
@@ -585,6 +606,12 @@
       g.beginPath(); g.ellipse(cx + d * hr * 0.42, hy - hr * 0.05, hr * lerp(0.17, 0.1, ang), hr * 0.2, 0, 0, TAU); g.fill();
     });
     g.fillStyle = rgb(st.line); g.beginPath(); g.moveTo(cx - hr * 0.1, hy + hr * 0.3); g.lineTo(cx + hr * 0.1, hy + hr * 0.3); g.lineTo(cx, hy + hr * 0.44); g.fill();
+    if (glow > 0.02) {
+      g.globalAlpha = glow; g.lineWidth = Math.max(0.8, u * 0.045);
+      g.beginPath();
+      [-1, 0, 1].forEach(function (d) { g.moveTo(cx + d * hr * 0.26, hy - hr * 0.92); g.lineTo(cx + d * hr * 0.22, hy - hr * (d ? 0.6 : 0.5)); });
+      g.stroke(); g.globalAlpha = 1;
+    }
     if (detail > 0.02) {
       g.globalAlpha = detail; g.lineWidth = Math.max(0.6, u * 0.03);
       [-1, 1].forEach(function (d) {
@@ -602,41 +629,53 @@
     draw: function (s, g, w, h, dt) {
       var narrow = w < 150, ts = narrow ? 22 : 34, gap = narrow ? 9 : 14;
       var sx = 5 + ts + gap, sw = w - 2 * sx, sy = 5, sh = h - 24, ty = sy + (sh - ts) / 2, by = h - 10;
-      // the bar: left end = A draws, right end = B draws, middle = both draw
-      if (s.inside) { s.kT = clamp((s.px * w - sx) / sw, 0, 1); s.held = true; s.used = true; }
-      else if (!s.live()) { s.kT = 0.5; s.held = false; }
-      else if (!s.held) s.kT = 0.5 - 0.5 * Math.sin(s.t * 0.9);
+      // the bar shares the judges' push: left end all A, right end all B, middle balanced (the paper's model)
+      if (s.inside) {
+        s.kT = clamp((s.px * w - sx) / sw, 0, 1); if (Math.abs(s.kT - 0.5) < 0.06) s.kT = 0.5;
+        s.held = true; s.used = true;
+      } else if (!s.live()) { s.kT = 0.5; s.held = false; }
+      else if (!s.held) s.kT = 0.5 + 0.5 * Math.sin(s.t * 0.9);
       s.k = lerp(s.k, s.kT, ease(dt, s.inside ? 14 : 5));
-      var k = s.k, p = smooth((Math.abs(k - 0.5) * 2 - 0.12) / 0.7), aDraws = k < 0.62, bDraws = k > 0.38;
+      var k = s.k, q = smooth((1 - Math.abs(k - 0.5) * 2) * 1.25), push = [3 * (1 - k), 3 * k];
 
-      [[5, CAT_A, 'A', aDraws, 1], [w - 5 - ts, CAT_B, 'B', bDraws, -1]].forEach(function (r) {
-        var x = r[0], on = r[3], d = r[4];
-        g.globalAlpha = on ? 1 : 0.55; drawCat(g, x, ty, ts, ts, r[1], 0.6); g.globalAlpha = 1;
+      [[5, CAT_A, 'A', 1], [w - 5 - ts, CAT_B, 'B', -1]].forEach(function (r, i) {
+        var x = r[0], d = r[3], p = push[i], on = p > 0.15, x0 = d > 0 ? x + ts + 2 : x - 2, x1 = d > 0 ? sx - 2 : sx + sw + 2, y0 = ty + ts / 2;
+        g.globalAlpha = 0.5 + 0.5 * clamp(p / 1.5, 0, 1); drawCat(g, x, ty, ts, ts, r[1], 0.6); g.globalAlpha = 1;
         tag(g, r[2], x, ty + 6, 'left');
-        label(g, on ? 'draws' : 'judges', x + ts / 2, ty + ts + 8, on ? col.accent : col.text3, 'center', 7);
-        // arrow into the student's picture: solid when this teacher draws, dashed when it only judges
-        var x0 = d > 0 ? x + ts + 2 : x - 2, x1 = d > 0 ? sx - 2 : sx + sw + 2, y0 = ty + ts / 2;
-        g.strokeStyle = on ? col.accent : col.text3; g.fillStyle = g.strokeStyle; g.lineWidth = 1.4;
+        label(g, (narrow ? '' : 'push ') + p.toFixed(1), x + ts / 2, ty + ts + 8, on ? col.accent : col.text3, 'center', 7);
+        // this judge's push on the student's picture: thicker = stronger, dashed = none
+        g.strokeStyle = on ? col.accent : col.text3; g.fillStyle = g.strokeStyle; g.lineWidth = on ? 0.8 + p * 0.5 : 1;
         g.setLineDash(on ? [] : [2, 2]);
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - d * 3, y0); g.stroke(); g.setLineDash([]);
         g.beginPath(); g.moveTo(x1, y0); g.lineTo(x1 - d * 4, y0 - 3); g.lineTo(x1 - d * 4, y0 + 3); g.fill();
       });
 
-      // student: a muddy in-between when both teachers draw, one clean look when a single teacher does
-      drawCat(g, sx, sy, sw, sh, catStyle(CAT_MUD, k < 0.5 ? CAT_BEST : CAT_BEST_B, p), p);
-      g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
-      for (var i = 0; i < 46; i++) {
-        g.fillStyle = i % 2 ? 'rgba(255,255,255,' + (0.5 * (1 - p)) + ')' : 'rgba(60,56,52,' + (0.35 * (1 - p)) + ')';
-        g.fillRect(sx + hash(i) * sw, sy + hash(i * 2.3) * sh, 1.5, 1.5);
+      // student: best when both judges push; washed out with A alone, hot and flat with B alone
+      var f = clamp(k, 0, 0.9999) * 4, i0 = Math.floor(f), st = catStyle(CAT_LOOKS[i0], CAT_LOOKS[i0 + 1], f - i0);
+      st.glow = q;
+      drawCat(g, sx, sy, sw, sh, st, k < 0.5 ? 0.3 + 0.7 * q : q);
+      if (q > 0.02) {
+        g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip(); g.fillStyle = '#fff';
+        [[0.13, 0.42, 3.4, 0], [0.87, 0.36, 2.6, 2], [0.84, 0.7, 2, 4]].forEach(function (p) {
+          g.globalAlpha = q * (0.7 + 0.3 * Math.sin(s.t * 3 + p[3]));
+          sparkle(g, sx + sw * p[0], sy + sh * p[1], p[2]);
+        });
+        g.restore(); g.globalAlpha = 1;
       }
-      g.restore();
-      if (!narrow) tag(g, '4 steps', sx + sw, sy + 6, 'right');
+      var ge = 0;
+      for (var j = 1; j < MIX_GENEVAL.length; j++) {
+        if (k <= MIX_GENEVAL[j][0] || j === MIX_GENEVAL.length - 1) {
+          ge = lerp(MIX_GENEVAL[j - 1][1], MIX_GENEVAL[j][1], clamp((k - MIX_GENEVAL[j - 1][0]) / (MIX_GENEVAL[j][0] - MIX_GENEVAL[j - 1][0]), 0, 1)); break;
+        }
+      }
+      tag(g, (narrow ? '' : 'GenEval ') + ge.toFixed(3).slice(1), sx, sy + 6, 'left', q > 0.97 ? 'rgb(255,196,120)' : '#fff');
 
       // the bar itself
       var gr = g.createLinearGradient(sx, 0, sx + sw, 0);
-      gr.addColorStop(0, rgb(CAT_A.fur)); gr.addColorStop(0.5, rgb(CAT_MUD.fur)); gr.addColorStop(1, rgb(CAT_B.fur));
+      gr.addColorStop(0, rgb(CAT_A.fur)); gr.addColorStop(1, rgb(CAT_B.fur));
       g.strokeStyle = gr; g.lineWidth = 3; g.lineCap = 'round';
       g.beginPath(); g.moveTo(sx, by); g.lineTo(sx + sw, by); g.stroke(); g.lineCap = 'butt';
+      g.fillStyle = col.text3; g.fillRect(sx + sw / 2 - 0.75, by - 5, 1.5, 10);
       var kx = sx + k * sw;
       g.beginPath(); g.arc(kx, by, s.inside ? 5.5 : 4.5, 0, TAU);
       g.fillStyle = col.bg; g.fill(); g.strokeStyle = col.accent; g.lineWidth = 1.8; g.stroke();
@@ -650,9 +689,9 @@
         tag(g, 'drag', clamp(kx - 13.5, sx, sx + sw - 27), by - 13, 'left', 'rgb(255,196,120)');
       }
 
-      s.say(!s.live() ? s.hint : aDraws && bDraws ? 'both draw: a grey in-between that neither teacher would make'
-        : '<b>one prior, the rest judge</b>: ' + (aDraws ? 'A draws, B only scores it' : 'B draws, A only scores it'));
-      return !s.used || Math.abs(s.k - s.kT) > 0.002;
+      s.say(!s.live() ? s.hint : Math.abs(k - 0.5) < 0.1 ? '<b>both teachers push</b> (1.5 : 1.5, the paper’s model): the best of both'
+        : k < 0.5 ? 'mostly teacher A pushes: a cooler, plainer picture' : 'mostly teacher B pushes: a warmer, more saturated picture');
+      return !s.used || s.live() || Math.abs(s.k - s.kT) > 0.002;
     }
   };
 
@@ -661,7 +700,7 @@
   new MutationObserver(function () { readColors(); toys.forEach(function (s) { s.dirty = true; }); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  mount('anantaraman2026mixtillation', 'Interactive: a bar that chooses which of two teachers draws the student’s cat picture and which only judges it', 'drag the bar: choose which teacher draws', mixtillation);
+  mount('anantaraman2026mixtillation', 'Interactive: a bar that shares the push on the student’s cat picture between two teachers; the picture is best when both push', 'drag the bar: how hard each teacher pushes the student', mixtillation);
   mount('zhu2026dualheads', 'Interactive: garbled rendered text that reward tilting corrects', 'hover: tilt the 4-step model towards the reward', dualheads);
   mount('cheng2026cameravlm', 'Interactive: pan a camera and watch the picture move the other way', 'pan the camera: which way does the picture move?', cameravlm);
   mount('xia2025muse', 'Interactive: one landscape re-rendered under different emotions', 'move across: steer the emotion of the scene', muse);
