@@ -551,11 +551,42 @@
     }
   };
 
+  // ── Mixtillation: one teacher draws, the others only judge ─────────────────
+  var MIX_A = [86, 140, 214], MIX_B = [236, 150, 70];
+  var mixtillation = {
+    init: function (s) { s.m = 0; },
+    draw: function (s, g, w, h, dt) {
+      var on = s.inside || (s.active && Math.floor(s.t / 3.5) % 2 === 1);
+      s.m = lerp(s.m, on ? 1 : 0, ease(dt, 4));
+      var m = s.m, ax = w * 0.29, ay = h * 0.47, bx = w * 0.72, by = h * 0.6, rx = w * 0.19, ry = h * 0.27;
+      [[ax, ay, MIX_A, 'A'], [bx, by, MIX_B, 'B']].forEach(function (t) {
+        g.fillStyle = rgb(t[2], 0.2); g.beginPath(); g.ellipse(t[0], t[1], rx, ry, 0, 0, TAU); g.fill();
+        g.strokeStyle = rgb(t[2], 0.7); g.lineWidth = 1; g.setLineDash([3, 3]);
+        g.beginPath(); g.ellipse(t[0], t[1], rx, ry, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+        label(g, t[3], t[0], t[1] + ry + 7, rgb(t[2]), 'center', 8);
+      });
+      // every dot is one image the student draws: between the teachers when both act as
+      // priors, on the prior's own look (reweighted by the judge) when only A is the prior
+      for (var i = 0; i < 44; i++) {
+        var r = Math.sqrt(hash(i + 0.2)) * 0.9, a = hash(i * 1.7) * TAU, gx = Math.cos(a) * r, gy = Math.sin(a) * r;
+        var mx = (ax + bx) / 2 + gx * w * 0.07, my = (ay + by) / 2 + gy * h * 0.12;
+        var jx = ax + Math.abs(gx) * rx * 0.85, jy = ay + gy * ry * 0.85;
+        var wob = s.live() ? Math.sin(s.t * 2 + i) * 0.6 : 0;
+        g.fillStyle = rgb(mix([150, 146, 140], MIX_A, m));
+        g.beginPath(); g.arc(lerp(mx, jx, m) + wob, lerp(my, jy, m), 1.5, 0, TAU); g.fill();
+      }
+      label(g, on ? 'A draws, B judges' : 'A and B both draw', 6, 9, on ? col.accent : col.text2);
+      s.say(!s.live() ? s.hint : on ? '<b>one prior, the rest judge</b>: the student keeps A’s look, in 4 steps' : 'two priors: the student lands in between, a look neither teacher draws');
+      return Math.abs(s.m - (on ? 1 : 0)) > 0.01;
+    }
+  };
+
   // ── wire up ────────────────────────────────────────────────────────────────
   readColors();
   new MutationObserver(function () { readColors(); toys.forEach(function (s) { s.dirty = true; }); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+  mount('anantaraman2026mixtillation', 'Interactive: a student distilled from two teachers, with one or both acting as prior', 'hover: let one teacher draw and the other only judge', mixtillation);
   mount('zhu2026dualheads', 'Interactive: garbled rendered text that reward tilting corrects', 'hover: tilt the 4-step model towards the reward', dualheads);
   mount('cheng2026cameravlm', 'Interactive: pan a camera and watch the picture move the other way', 'pan the camera: which way does the picture move?', cameravlm);
   mount('xia2025muse', 'Interactive: one landscape re-rendered under different emotions', 'move across: steer the emotion of the scene', muse);

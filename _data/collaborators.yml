@@ -1,7 +1,11 @@
 # Active collaborators shown on the homepage (order is shuffled on each page load).
 # Leave `url` empty to show the name without a link.
+- name: Aditya Anantaraman
+  url: https://www.linkedin.com/in/adit-anant/
 - name: Nefeli Andreou
   url: https://nefeliandreou.github.io/
+- name: Nizar Benbouchta
+  url: https://nizben.github.io/
 - name: Marie-Paule Cani
   url: https://www.lix.polytechnique.fr/vista/vista-member/marie-paule_cani/
 - name: Baoquan Chen
