@@ -107,7 +107,7 @@ layout: default
       <h3 class="about-news__heading">Recent and selected publications</h3>
       <a class="about-news__more" href="{{ '/publications/' | relative_url }}">all publications &rarr;</a>
     </div>
-    <p class="about-pubs__hint"><span aria-hidden="true">&#9656;</span> Each paper comes with a tiny playable demo: hover, slide, click or tap its picture.</p>
+    <p class="about-pubs__hint"><span aria-hidden="true">&#9656;</span> Each paper comes with a tiny playable demo: hover, drag, click or tap its picture.</p>
     <div class="publications">
       {% bibliography -f {{ site.scholar.bibliography }} --group_by none --query @*[homepage=true]* %}
     </div>

@@ -598,12 +598,12 @@
   }
   var mixtillation = {
     cursor: 'ew-resize',
-    init: function (s) { s.k = 0.5; s.kT = 0.5; s.held = false; },
+    init: function (s) { s.k = 0.5; s.kT = 0.5; s.held = false; s.used = false; },
     draw: function (s, g, w, h, dt) {
       var narrow = w < 150, ts = narrow ? 22 : 34, gap = narrow ? 9 : 14;
       var sx = 5 + ts + gap, sw = w - 2 * sx, sy = 5, sh = h - 24, ty = sy + (sh - ts) / 2, by = h - 10;
       // the bar: left end = A draws, right end = B draws, middle = both draw
-      if (s.inside) { s.kT = clamp((s.px * w - sx) / sw, 0, 1); s.held = true; }
+      if (s.inside) { s.kT = clamp((s.px * w - sx) / sw, 0, 1); s.held = true; s.used = true; }
       else if (!s.live()) { s.kT = 0.5; s.held = false; }
       else if (!s.held) s.kT = 0.5 - 0.5 * Math.sin(s.t * 0.9);
       s.k = lerp(s.k, s.kT, ease(dt, s.inside ? 14 : 5));
@@ -630,7 +630,7 @@
         g.fillRect(sx + hash(i) * sw, sy + hash(i * 2.3) * sh, 1.5, 1.5);
       }
       g.restore();
-      if (!narrow) tag(g, '4 steps', sx + sw, sy + sh - 6, 'right');
+      if (!narrow) tag(g, '4 steps', sx + sw, sy + 6, 'right');
 
       // the bar itself
       var gr = g.createLinearGradient(sx, 0, sx + sw, 0);
@@ -640,10 +640,19 @@
       var kx = sx + k * sw;
       g.beginPath(); g.arc(kx, by, s.inside ? 5.5 : 4.5, 0, TAU);
       g.fillStyle = col.bg; g.fill(); g.strokeStyle = col.accent; g.lineWidth = 1.8; g.stroke();
+      // until someone has moved it: a "drag" bubble and two nudging arrows around the knob
+      if (!s.used) {
+        var o = 9 + 1.5 * Math.sin(s.t * 5);
+        g.fillStyle = col.accent;
+        [-1, 1].forEach(function (d) {
+          g.beginPath(); g.moveTo(kx + d * (o + 4), by); g.lineTo(kx + d * o, by - 3); g.lineTo(kx + d * o, by + 3); g.fill();
+        });
+        tag(g, 'drag', clamp(kx - 13.5, sx, sx + sw - 27), by - 13, 'left', 'rgb(255,196,120)');
+      }
 
       s.say(!s.live() ? s.hint : aDraws && bDraws ? 'both draw: a grey in-between that neither teacher would make'
         : '<b>one prior, the rest judge</b>: ' + (aDraws ? 'A draws, B only scores it' : 'B draws, A only scores it'));
-      return Math.abs(s.k - s.kT) > 0.002;
+      return !s.used || Math.abs(s.k - s.kT) > 0.002;
     }
   };
 
