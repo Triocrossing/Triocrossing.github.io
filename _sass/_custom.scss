@@ -530,6 +530,14 @@ html[data-theme='dark'] .fa-moon { display: none   !important; }
 
 // ── Publication toys (homepage) ────────────────────────────────────────────
 
+.about-pubs__hint {
+  margin: calc(-1 * var(--sp-3)) 0 var(--sp-3);
+  font-size: 0.78rem;
+  color: var(--text-3);
+
+  span { color: var(--accent); }
+}
+
 .about-pubs ol.bibliography li > .row { align-items: center; }
 
 .pub-toy {
